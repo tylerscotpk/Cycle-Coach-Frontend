@@ -6,7 +6,8 @@ const mockState = { permission: 'granted' };
 jest.mock('@capacitor/local-notifications', () => ({
   LocalNotifications: {
     checkPermissions: async () => ({ display: mockState.permission }),
-    getPending: async () => ({ notifications: [...mockPending.values()].map(n => ({ id: n.id })) }),
+    // Like iOS: schedule.at comes back as an ISO string
+    getPending: async () => ({ notifications: [...mockPending.values()].map(n => ({ ...n, schedule: n.schedule && { at: new Date(n.schedule.at).toISOString() } })) }),
     cancel: async ({ notifications }) => notifications.forEach(n => mockPending.delete(n.id)),
     schedule: async ({ notifications }) => notifications.forEach(n => mockPending.set(n.id, n)),
     registerActionTypes: async () => {},

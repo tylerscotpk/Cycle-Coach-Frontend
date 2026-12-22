@@ -321,3 +321,24 @@ export const predictNextPeriod = (mostRecentDate, averageLength) => {
     days_until_next: daysUntil
   };
 };
+
+// Phase on a local calendar date; shared by the Phase Predictor and the notification scheduler
+export const predictPhaseForDate = (cycleStartDate, dateStr, averageLength, menstrualLength, lutealConstant = STANDARD_LUTEAL_DAYS) => {
+  const start = parseDateLocal(cycleStartDate);
+  const target = parseDateLocal(dateStr);
+  start.setHours(0, 0, 0, 0);
+  target.setHours(0, 0, 0, 0);
+  const daysSinceStart = Math.round((target - start) / 86400000);
+  const cycleDay = daysSinceStart >= 0
+    ? (daysSinceStart % averageLength) + 1
+    : averageLength - ((Math.abs(daysSinceStart) - 1) % averageLength);
+
+  const b = computePhaseBoundaries(averageLength, menstrualLength, lutealConstant);
+  let phaseName;
+  if (cycleDay <= b.menstrualEnd) phaseName = 'Menstrual';
+  else if (cycleDay <= b.follicularEnd) phaseName = 'Follicular';
+  else if (cycleDay <= b.ovulationEnd) phaseName = 'Ovulation';
+  else if (cycleDay <= b.lutealEnd) phaseName = 'Early Luteal';
+  else phaseName = 'Late Luteal/PMS';
+  return { cycleDay, phaseName };
+};

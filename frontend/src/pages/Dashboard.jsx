@@ -90,22 +90,16 @@ const Dashboard = () => {
     checkForFeedbackPrompt();
     
     // Initialize push notifications
+    // Register synchronously so unmount always removes it (no stacked listeners after navigating back)
+    const handleVisibilityChange = () => {
+      if (document.hidden) return;
+      runNotificationChecks();
+      // Native: rebuild (or, if permission was revoked, clear) the schedule from current data/time zone
+      rescheduleNotifications();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     initializeNotifications().then(enabled => {
-      if (enabled) {
-        // Run notification checks on load
-        runNotificationChecks();
-        
-        // Also run when app comes back to focus
-        const handleVisibilityChange = () => {
-          if (!document.hidden) {
-            runNotificationChecks();
-            // Native: rebuild the schedule from current data/time zone whenever the app is foregrounded
-            rescheduleNotifications();
-          }
-        };
-        document.addEventListener('visibilitychange', handleVisibilityChange);
-        return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-      }
+      if (enabled) runNotificationChecks();
     });
 
     // Check if Day 1 check-in was dismissed (native "Not Yet" action)
@@ -113,6 +107,7 @@ const Dashboard = () => {
     if (dismissedMsg) {
       setTimeout(() => toast.info(dismissedMsg, { duration: 8000 }), 1500);
     }
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, []);
   
   // Check if we should show a feedback prompt

@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { DatePicker } from '@/components/ui/date-picker';
 import { LocalStorage } from '../utils/localStorageManager';
-import { parseDateLocal, recalculateCycleLengths, calculateStatistics, computePhaseBoundaries, STANDARD_LUTEAL_DAYS } from '../utils/cycleCalculations';
+import { recalculateCycleLengths, calculateStatistics, computePhaseBoundaries, predictPhaseForDate, STANDARD_LUTEAL_DAYS } from '../utils/cycleCalculations';
+import { getCycleInputs } from '../utils/cycleInputs';
 import { PHASE_CONTENT } from '../utils/phaseContent';
 import PhaseDetailModal from '../components/PhaseDetailModal';
 
@@ -60,38 +61,9 @@ const PhasePredictor = () => {
   const partner = LocalStorage.getPartnerProfile();
 
   const calculatePrediction = (selectedDate) => {
-    if (!partner?.cycleStartDate) return null;
-
-    const lastDay1 = parseDateLocal(partner.cycleStartDate);
-    const selected = parseDateLocal(selectedDate);
-    lastDay1.setHours(0, 0, 0, 0);
-    selected.setHours(0, 0, 0, 0);
-
-    const daysSinceStart = Math.round((selected - lastDay1) / (1000 * 60 * 60 * 24));
-
-    let cycleDay;
-    if (daysSinceStart >= 0) {
-      cycleDay = (daysSinceStart % avgCycleLength) + 1;
-    } else {
-      const daysBack = Math.abs(daysSinceStart);
-      cycleDay = avgCycleLength - ((daysBack - 1) % avgCycleLength);
-    }
-
-    // Dynamic phase boundaries using clinical model
-    const b = computePhaseBoundaries(avgCycleLength, cycleSettings.menstrualLength, STANDARD_LUTEAL_DAYS);
-
-    let phaseName;
-    if (cycleDay >= 1 && cycleDay <= b.menstrualEnd) {
-      phaseName = 'Menstrual';
-    } else if (cycleDay > b.menstrualEnd && cycleDay <= b.follicularEnd) {
-      phaseName = 'Follicular';
-    } else if (cycleDay > b.follicularEnd && cycleDay <= b.ovulationEnd) {
-      phaseName = 'Ovulation';
-    } else if (cycleDay > b.ovulationEnd && cycleDay <= b.lutealEnd) {
-      phaseName = 'Early Luteal';
-    } else {
-      phaseName = 'Late Luteal/PMS';
-    }
+    const inputs = getCycleInputs();
+    if (!inputs) return null;
+    const { cycleDay, phaseName } = predictPhaseForDate(inputs.cycleStartDate, selectedDate, inputs.avgLen, inputs.mLen, inputs.lConst);
 
     const phaseContent = PHASE_CONTENT[phaseName];
     const formattedDate = new Date(selectedDate + 'T12:00:00').toLocaleDateString('en-US', {

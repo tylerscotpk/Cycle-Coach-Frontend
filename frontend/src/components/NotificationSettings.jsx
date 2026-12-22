@@ -13,6 +13,7 @@ import {
   rescheduleNotifications,
   isNativePlatform,
 } from '../utils/notificationService';
+import { UpcomingReminders } from './UpcomingReminders';
 
 const NotificationSettings = () => {
   const [settings, setSettings] = useState(() => {
@@ -27,12 +28,16 @@ const NotificationSettings = () => {
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+    const refresh = async () => {
       if (!isNotificationsSupported()) { setPermissionStatus('unsupported'); return; }
       const perm = await checkNotificationPermission();
       if (!cancelled) setPermissionStatus(perm);
-    })();
-    return () => { cancelled = true; };
+    };
+    refresh();
+    // Permission may change in device settings while the app is in the background
+    const onVisible = () => { if (!document.hidden) refresh(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { cancelled = true; document.removeEventListener('visibilitychange', onVisible); };
   }, []);
 
   const handleToggle = async (key) => {
@@ -159,6 +164,8 @@ const NotificationSettings = () => {
             data-testid="toggle-day1-checkin"
           />
         </div>
+
+        <UpcomingReminders permissionStatus={permissionStatus} phaseRemindersOn={settings.phaseReminders} />
 
         <div className="pt-4 border-t border-slate-700">
           <p className="text-slate-500 text-xs">
