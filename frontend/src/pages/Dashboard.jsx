@@ -99,6 +99,8 @@ const Dashboard = () => {
         const handleVisibilityChange = () => {
           if (!document.hidden) {
             runNotificationChecks();
+            // Native: rebuild the schedule from current data/time zone whenever the app is foregrounded
+            rescheduleNotifications();
           }
         };
         document.addEventListener('visibilitychange', handleVisibilityChange);

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { LocalStorage } from '../utils/localStorageManager';
+import { cancelAllScheduled } from '../utils/notificationService';
 
 const API = process.env.REACT_APP_BACKEND_URL || "";
 
@@ -46,6 +47,7 @@ const InfoNav = () => {
         });
       }
     } catch (e) {}
+    await cancelAllScheduled();
     LocalStorage.clearOnLogout();
     window.location.href = '/';
   };

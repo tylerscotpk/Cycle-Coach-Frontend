@@ -67,7 +67,7 @@ const PhasePredictor = () => {
     lastDay1.setHours(0, 0, 0, 0);
     selected.setHours(0, 0, 0, 0);
 
-    const daysSinceStart = Math.floor((selected - lastDay1) / (1000 * 60 * 60 * 24));
+    const daysSinceStart = Math.round((selected - lastDay1) / (1000 * 60 * 60 * 24));
 
     let cycleDay;
     if (daysSinceStart >= 0) {

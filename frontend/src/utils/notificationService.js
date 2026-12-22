@@ -105,6 +105,7 @@ export const requestNotificationPermission = async () => {
 
 // ── Scheduling math ────────────────────────────────────────────────
 
+// Same inputs the Dashboard phase card and Phase Predictor use (authoritative source)
 const getCycleData = () => {
   const profile = LocalStorage.getPartnerProfile();
   if (!profile?.cycleStartDate) return null;
@@ -113,10 +114,12 @@ const getCycleData = () => {
   const recalc   = recalculateCycleLengths(history);
   const stats    = calculateStatistics(recalc);
   const cs       = LocalStorage.getCycleSettings();
+  // Dashboard syncs the profile to the most recent logged period; use that same date here
+  const latest   = recalc[recalc.length - 1]?.cycle_start_date;
 
   return {
-    cycleStartDate: profile.cycleStartDate,
-    avgLen:   stats.ewma_length || stats.average_length || profile.cycleLength || 28,
+    cycleStartDate: latest || profile.cycleStartDate,
+    avgLen:   stats.ewma_length || 28,
     mLen:     cs.menstrualLength || 5,
     lConst:   STANDARD_LUTEAL_DAYS,
     isEstimate: stats.total_cycles_tracked === 0,
@@ -124,7 +127,7 @@ const getCycleData = () => {
   };
 };
 
-const getTransitionDates = (cycleStartDate, avgLen, mLen, lConst) => {
+export const getTransitionDates = (cycleStartDate, avgLen, mLen, lConst) => {
   const b     = computePhaseBoundaries(avgLen, mLen, lConst);
   const start = parseDateLocal(cycleStartDate);
 
@@ -258,14 +261,26 @@ const registerDay1Actions = async () => {
 export const cancelAllScheduled = async () => {
   if (!isNativePlatform()) return;
   try {
-    await LocalNotifications.cancel({
-      notifications: ALL_NOTIFICATION_IDS.map(id => ({ id })),
-    });
+    // Cancel everything pending (including IDs used by older app versions), not just current IDs
+    const pending = await LocalNotifications.getPending();
+    const ids = new Set(ALL_NOTIFICATION_IDS);
+    (pending?.notifications || []).forEach(n => ids.add(n.id));
+    await LocalNotifications.cancel({ notifications: [...ids].map(id => ({ id })) });
   } catch (e) { console.warn('Cancel notifications failed:', e); }
 };
 
-export const scheduleNativeNotifications = async () => {
+// Serialize scheduling so overlapping triggers (mount, resume, edits) can't leave an older schedule last
+let _scheduleChain = Promise.resolve();
+export const scheduleNativeNotifications = () => {
+  _scheduleChain = _scheduleChain.then(scheduleNow, scheduleNow);
+  return _scheduleChain;
+};
+
+const scheduleNow = async () => {
   if (!isNativePlatform()) return;
+
+  // Always clear the old schedule first, so stale reminders can't survive a missing partner/permission
+  await cancelAllScheduled();
 
   const perm = await checkNotificationPermission();
   if (perm !== 'granted') return;
@@ -274,8 +289,6 @@ export const scheduleNativeNotifications = async () => {
   if (!data) return;
 
   const settings = LocalStorage.getNotificationSettings();
-
-  await cancelAllScheduled();
 
   const transitions = getTransitionDates(data.cycleStartDate, data.avgLen, data.mLen, data.lConst);
   const now   = new Date();

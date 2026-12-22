@@ -50,7 +50,8 @@ export const calculateCycleDay = (startDate) => {
   const today = new Date();
   start.setHours(0, 0, 0, 0);
   today.setHours(0, 0, 0, 0);
-  const daysSinceStart = Math.floor((today - start) / (1000 * 60 * 60 * 24));
+  // round, not floor: a DST day is 23h/25h, and floor would drop a calendar day
+  const daysSinceStart = Math.round((today - start) / (1000 * 60 * 60 * 24));
   if (daysSinceStart < 0) return 1;
   return daysSinceStart + 1;
 };
@@ -259,7 +260,7 @@ export const recalculateCycleLengths = (history) => {
   for (let i = 0; i < sorted.length - 1; i++) {
     const current = parseDate(sorted[i].cycle_start_date);
     const next = parseDate(sorted[i + 1].cycle_start_date);
-    const days = Math.floor((next - current) / (1000 * 60 * 60 * 24));
+    const days = Math.round((next - current) / (1000 * 60 * 60 * 24));
     sorted[i].cycle_length = days;
     sorted[i].status = 'completed';
   }
