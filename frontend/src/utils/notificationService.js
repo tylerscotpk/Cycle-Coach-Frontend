@@ -24,13 +24,12 @@ import {
   calculateCycleDay,
   computePhaseBoundaries,
   recalculateCycleLengths,
-  calculateStatistics,
   getCycleExtensionStatus,
   parseDateLocal,
-  STANDARD_LUTEAL_DAYS,
   toLocalDateString,
   hasCycleStartDate,
 } from './cycleCalculations';
+import { getCycleInputs } from './cycleInputs';
 
 // ── ID ranges (32-bit safe) ────────────────────────────────────────
 const PHASE_REMINDER_IDS   = [101, 102, 103, 104, 105];
@@ -40,6 +39,10 @@ const TEST_NOTIFICATION_ID = 999;
 const ALL_NOTIFICATION_IDS = [...PHASE_REMINDER_IDS, DAY1_CHECKIN_ID, EXTENSION_ALERT_ID];
 
 const NOTIFICATION_HOUR = 9; // 9 AM local
+
+// Fired after the device schedule changes so the Upcoming Reminders list can re-read it
+export const NOTIFICATIONS_CHANGED_EVENT = 'cyclecoach:notifications-changed';
+const emitChanged = () => { try { window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT)); } catch { /* no window */ } };
 
 // ── Phase transition order (matches cycleCalculations) ─────────────
 // Each entry = the INCOMING phase after this boundary
@@ -105,26 +108,9 @@ export const requestNotificationPermission = async () => {
 
 // ── Scheduling math ────────────────────────────────────────────────
 
-const getCycleData = () => {
-  const profile = LocalStorage.getPartnerProfile();
-  if (!profile?.cycleStartDate) return null;
+const getCycleData = getCycleInputs;
 
-  const history  = LocalStorage.getCycleHistory();
-  const recalc   = recalculateCycleLengths(history);
-  const stats    = calculateStatistics(recalc);
-  const cs       = LocalStorage.getCycleSettings();
-
-  return {
-    cycleStartDate: profile.cycleStartDate,
-    avgLen:   stats.ewma_length || stats.average_length || profile.cycleLength || 28,
-    mLen:     cs.menstrualLength || 5,
-    lConst:   STANDARD_LUTEAL_DAYS,
-    isEstimate: stats.total_cycles_tracked === 0,
-    partnerName: profile.partnerName,
-  };
-};
-
-const getTransitionDates = (cycleStartDate, avgLen, mLen, lConst) => {
+export const getTransitionDates = (cycleStartDate, avgLen, mLen, lConst) => {
   const b     = computePhaseBoundaries(avgLen, mLen, lConst);
   const start = parseDateLocal(cycleStartDate);
 
@@ -255,17 +241,32 @@ const registerDay1Actions = async () => {
 
 // ── Native schedule / cancel ───────────────────────────────────────
 
-export const cancelAllScheduled = async () => {
+// keep: IDs to leave untouched (a reschedule keeps a just-sent test notification)
+export const cancelAllScheduled = async (keep = []) => {
   if (!isNativePlatform()) return;
   try {
-    await LocalNotifications.cancel({
-      notifications: ALL_NOTIFICATION_IDS.map(id => ({ id })),
-    });
+    // Cancel everything pending (including IDs used by older app versions), not just current IDs
+    const pending = await LocalNotifications.getPending();
+    const ids = new Set(ALL_NOTIFICATION_IDS);
+    (pending?.notifications || []).forEach(n => ids.add(n.id));
+    keep.forEach(id => ids.delete(id));
+    await LocalNotifications.cancel({ notifications: [...ids].map(id => ({ id })) });
   } catch (e) { console.warn('Cancel notifications failed:', e); }
+  emitChanged();
 };
 
-export const scheduleNativeNotifications = async () => {
+// Serialize scheduling so overlapping triggers (mount, resume, edits) can't leave an older schedule last
+let _scheduleChain = Promise.resolve();
+export const scheduleNativeNotifications = () => {
+  _scheduleChain = _scheduleChain.then(scheduleNow, scheduleNow).finally(emitChanged);
+  return _scheduleChain;
+};
+
+const scheduleNow = async () => {
   if (!isNativePlatform()) return;
+
+  // Always clear the old schedule first, so stale reminders can't survive a missing partner/permission
+  await cancelAllScheduled([TEST_NOTIFICATION_ID]);
 
   const perm = await checkNotificationPermission();
   if (perm !== 'granted') return;
@@ -274,8 +275,6 @@ export const scheduleNativeNotifications = async () => {
   if (!data) return;
 
   const settings = LocalStorage.getNotificationSettings();
-
-  await cancelAllScheduled();
 
   const transitions = getTransitionDates(data.cycleStartDate, data.avgLen, data.mLen, data.lConst);
   const now   = new Date();
@@ -293,6 +292,7 @@ export const scheduleNativeNotifications = async () => {
           schedule: { at: t.reminderDate, allowWhileIdle: true },
           sound: 'default',
           smallIcon: 'ic_launcher',
+          extra: { kind: 'phase', phaseKey: t.phaseKey, at: t.reminderDate.toISOString() },
         });
       }
     });
@@ -352,6 +352,24 @@ export const scheduleNativeNotifications = async () => {
 
 export const rescheduleNotifications = async () => {
   if (isNativePlatform()) await scheduleNativeNotifications();
+};
+
+// Pending phase reminders as reported by the device scheduler (not a forecast)
+export const getUpcomingPhaseReminders = async () => {
+  if (!isNativePlatform()) return [];
+  const { notifications = [] } = await LocalNotifications.getPending();
+  const now = Date.now();
+  return notifications
+    .filter(n => PHASE_REMINDER_IDS.includes(n.id))
+    .map(n => ({
+      id: n.id,
+      phaseKey: n.extra?.phaseKey || PHASE_KEYS_IN_ORDER[PHASE_REMINDER_IDS.indexOf(n.id)],
+      at: new Date(n.extra?.at || n.schedule?.at),
+      title: n.title,
+      body: n.body,
+    }))
+    .filter(r => !Number.isNaN(r.at.getTime()) && r.at.getTime() > now)
+    .sort((a, b) => a.at - b.at);
 };
 
 // ── Web-only checks (run on visit / focus) ─────────────────────────

@@ -5,18 +5,10 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { DatePicker } from '@/components/ui/date-picker';
 import { LocalStorage } from '../utils/localStorageManager';
-import { parseDateLocal, recalculateCycleLengths, calculateStatistics, computePhaseBoundaries, STANDARD_LUTEAL_DAYS } from '../utils/cycleCalculations';
+import { recalculateCycleLengths, calculateStatistics, computePhaseBoundaries, predictPhaseForDate, STANDARD_LUTEAL_DAYS } from '../utils/cycleCalculations';
+import { getCycleInputs } from '../utils/cycleInputs';
 import { PHASE_CONTENT } from '../utils/phaseContent';
 import PhaseDetailModal from '../components/PhaseDetailModal';
-
-// Standard 5-phase reference cards derived from shared source
-const PHASE_CARDS = [
-  { key: 'Menstrual', color: 'from-red-500/20 to-red-600/10 border-red-500/30', content: PHASE_CONTENT['Menstrual'] },
-  { key: 'Follicular', color: 'from-green-500/20 to-green-600/10 border-green-500/30', content: PHASE_CONTENT['Follicular'] },
-  { key: 'Ovulation', color: 'from-pink-500/20 to-pink-600/10 border-pink-500/30', content: PHASE_CONTENT['Ovulation'] },
-  { key: 'Luteal', color: 'from-blue-500/20 to-blue-600/10 border-blue-500/30', content: PHASE_CONTENT['Early Luteal'] },
-  { key: 'PMS', color: 'from-orange-500/20 to-orange-600/10 border-orange-500/30', content: PHASE_CONTENT['Late Luteal/PMS'] },
-];
 
 // Map internal phase names to standard display names
 const PHASE_DISPLAY = {
@@ -45,8 +37,9 @@ const PhasePredictor = () => {
   const history = LocalStorage.getCycleHistory();
   const recalculated = recalculateCycleLengths(history);
   const stats = calculateStatistics(recalculated);
-  const avgCycleLength = stats.ewma_length || 28;
-  const dynamicBoundaries = computePhaseBoundaries(avgCycleLength, cycleSettings.menstrualLength, STANDARD_LUTEAL_DAYS);
+  const sharedInputs = getCycleInputs();
+  const avgCycleLength = sharedInputs?.avgLen ?? (stats.ewma_length || 28);
+  const dynamicBoundaries = computePhaseBoundaries(avgCycleLength, sharedInputs?.mLen ?? (cycleSettings.menstrualLength || 5), STANDARD_LUTEAL_DAYS);
 
   // Dynamic reference cards with computed day ranges
   const dynamicPhaseCards = [
@@ -60,38 +53,9 @@ const PhasePredictor = () => {
   const partner = LocalStorage.getPartnerProfile();
 
   const calculatePrediction = (selectedDate) => {
-    if (!partner?.cycleStartDate) return null;
-
-    const lastDay1 = parseDateLocal(partner.cycleStartDate);
-    const selected = parseDateLocal(selectedDate);
-    lastDay1.setHours(0, 0, 0, 0);
-    selected.setHours(0, 0, 0, 0);
-
-    const daysSinceStart = Math.floor((selected - lastDay1) / (1000 * 60 * 60 * 24));
-
-    let cycleDay;
-    if (daysSinceStart >= 0) {
-      cycleDay = (daysSinceStart % avgCycleLength) + 1;
-    } else {
-      const daysBack = Math.abs(daysSinceStart);
-      cycleDay = avgCycleLength - ((daysBack - 1) % avgCycleLength);
-    }
-
-    // Dynamic phase boundaries using clinical model
-    const b = computePhaseBoundaries(avgCycleLength, cycleSettings.menstrualLength, STANDARD_LUTEAL_DAYS);
-
-    let phaseName;
-    if (cycleDay >= 1 && cycleDay <= b.menstrualEnd) {
-      phaseName = 'Menstrual';
-    } else if (cycleDay > b.menstrualEnd && cycleDay <= b.follicularEnd) {
-      phaseName = 'Follicular';
-    } else if (cycleDay > b.follicularEnd && cycleDay <= b.ovulationEnd) {
-      phaseName = 'Ovulation';
-    } else if (cycleDay > b.ovulationEnd && cycleDay <= b.lutealEnd) {
-      phaseName = 'Early Luteal';
-    } else {
-      phaseName = 'Late Luteal/PMS';
-    }
+    const inputs = getCycleInputs();
+    if (!inputs) return null;
+    const { cycleDay, phaseName } = predictPhaseForDate(inputs.cycleStartDate, selectedDate, inputs.avgLen, inputs.mLen, inputs.lConst);
 
     const phaseContent = PHASE_CONTENT[phaseName];
     const formattedDate = new Date(selectedDate + 'T12:00:00').toLocaleDateString('en-US', {
@@ -202,6 +166,7 @@ const PhasePredictor = () => {
                         size="sm"
                         className="border-slate-600 text-slate-300"
                         onClick={() => setPredictionDate('')}
+                        data-testid="prediction-clear-btn"
                       >
                         Clear
                       </Button>

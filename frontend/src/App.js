@@ -30,6 +30,7 @@ import { ExternalCheckoutDialog } from "@/components/ExternalCheckoutDialog";
 import { Loader2 } from "lucide-react";
 import AppBackground from "@/components/AppBackground";
 import { LocalStorage } from "@/utils/localStorageManager";
+import { cancelAllScheduled } from "@/utils/notificationService";
 
 const API = process.env.REACT_APP_BACKEND_URL || "";
 
@@ -127,6 +128,8 @@ function AuthProvider({ children }) {
     } catch (error) {
       console.error('Logout error:', error);
     } finally {
+      // Stop this account's phase reminders from firing for whoever uses the device next
+      await cancelAllScheduled();
       LocalStorage.clearOnLogout();
       setAuthState({
         isLoading: false,

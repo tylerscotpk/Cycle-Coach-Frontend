@@ -50,7 +50,8 @@ export const calculateCycleDay = (startDate) => {
   const today = new Date();
   start.setHours(0, 0, 0, 0);
   today.setHours(0, 0, 0, 0);
-  const daysSinceStart = Math.floor((today - start) / (1000 * 60 * 60 * 24));
+  // round, not floor: a DST day is 23h/25h, and floor would drop a calendar day
+  const daysSinceStart = Math.round((today - start) / (1000 * 60 * 60 * 24));
   if (daysSinceStart < 0) return 1;
   return daysSinceStart + 1;
 };
@@ -259,7 +260,7 @@ export const recalculateCycleLengths = (history) => {
   for (let i = 0; i < sorted.length - 1; i++) {
     const current = parseDate(sorted[i].cycle_start_date);
     const next = parseDate(sorted[i + 1].cycle_start_date);
-    const days = Math.floor((next - current) / (1000 * 60 * 60 * 24));
+    const days = Math.round((next - current) / (1000 * 60 * 60 * 24));
     sorted[i].cycle_length = days;
     sorted[i].status = 'completed';
   }
@@ -319,4 +320,25 @@ export const predictNextPeriod = (mostRecentDate, averageLength) => {
     next_period_date: toLocalDateString(nextStart),
     days_until_next: daysUntil
   };
+};
+
+// Phase on a local calendar date; shared by the Phase Predictor and the notification scheduler
+export const predictPhaseForDate = (cycleStartDate, dateStr, averageLength, menstrualLength, lutealConstant = STANDARD_LUTEAL_DAYS) => {
+  const start = parseDateLocal(cycleStartDate);
+  const target = parseDateLocal(dateStr);
+  start.setHours(0, 0, 0, 0);
+  target.setHours(0, 0, 0, 0);
+  const daysSinceStart = Math.round((target - start) / 86400000);
+  const cycleDay = daysSinceStart >= 0
+    ? (daysSinceStart % averageLength) + 1
+    : averageLength - ((Math.abs(daysSinceStart) - 1) % averageLength);
+
+  const b = computePhaseBoundaries(averageLength, menstrualLength, lutealConstant);
+  let phaseName;
+  if (cycleDay <= b.menstrualEnd) phaseName = 'Menstrual';
+  else if (cycleDay <= b.follicularEnd) phaseName = 'Follicular';
+  else if (cycleDay <= b.ovulationEnd) phaseName = 'Ovulation';
+  else if (cycleDay <= b.lutealEnd) phaseName = 'Early Luteal';
+  else phaseName = 'Late Luteal/PMS';
+  return { cycleDay, phaseName };
 };

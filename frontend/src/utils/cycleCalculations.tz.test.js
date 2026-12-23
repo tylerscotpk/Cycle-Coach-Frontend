@@ -1,6 +1,6 @@
 import {
   parseDateLocal, toLocalDateString, hasCycleStartDate, predictNextPeriod,
-  computePhaseBoundaries, recalculateCycleLengths, STANDARD_LUTEAL_DAYS,
+  computePhaseBoundaries, recalculateCycleLengths, STANDARD_LUTEAL_DAYS, calculateCycleDay,
 } from './cycleCalculations';
 
 // Run under several TZ values (see package script usage in the report): dates must never shift.
@@ -38,6 +38,16 @@ describe(`local calendar dates (TZ=${process.env.TZ})`, () => {
     expect(hasCycleStartDate(history, '2026-11-08')).toBe(true);
     expect(hasCycleStartDate(history, '2026-11-09')).toBe(false);
     expect(hasCycleStartDate([], '2026-11-09')).toBe(false);
+  });
+
+  test('cycle day and cycle length stay correct across a DST change', () => {
+    jest.useFakeTimers().setSystemTime(new Date(2026, 2, 10, 8, 0, 0)); // Mar 10 local; US DST began Mar 8
+    expect(calculateCycleDay('2026-03-01')).toBe(10);
+    jest.setSystemTime(new Date(2026, 10, 3, 8, 0, 0)); // Nov 3; US DST ended Nov 1
+    expect(calculateCycleDay('2026-10-25')).toBe(10);
+    jest.useRealTimers();
+    const r = recalculateCycleLengths([{ cycle_start_date: '2026-02-20' }, { cycle_start_date: '2026-03-20' }]);
+    expect(r[0].cycle_length).toBe(28);
   });
 
   test('cycle lengths across a year boundary', () => {
