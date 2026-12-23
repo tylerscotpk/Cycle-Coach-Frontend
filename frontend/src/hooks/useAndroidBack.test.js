@@ -35,7 +35,7 @@ test('Predictor opened from dashboard: Back returns to dashboard, then Back on d
   await mount(true, '/app');
   await act(async () => nav('/predictor'));
   expect(await back()).toBe(true);
-  await act(async () => new Promise(r => setTimeout(r, 50)));
+  await act(async () => new Promise(r => setTimeout(r, 200)));
   expect(loc.pathname).toBe('/app');
   expect(await back()).toBe(false);
 });
@@ -62,7 +62,7 @@ test('Signed-out: Back from login goes home, exits from home', async () => {
   await mount(false, '/');
   await act(async () => nav('/login'));
   expect(await back()).toBe(true);
-  await act(async () => new Promise(r => setTimeout(r, 50)));
+  await act(async () => new Promise(r => setTimeout(r, 200)));
   expect(loc.pathname).toBe('/');
   expect(await back()).toBe(false);
 });

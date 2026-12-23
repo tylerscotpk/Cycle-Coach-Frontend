@@ -12,6 +12,14 @@ const InfoNav = () => {
   const location = useLocation();
   const navigate = useNavigate();
 
+  // Escape (also sent by Android Back) closes the mobile menu
+  useEffect(() => {
+    if (!isMenuOpen) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setIsMenuOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [isMenuOpen]);
+
   useEffect(() => {
     // Check auth state for nav display
     const sessionToken = localStorage.getItem('session_token');
@@ -123,7 +131,7 @@ const InfoNav = () => {
 
         {/* Mobile Menu */}
         {isMenuOpen && (
-          <div className="md:hidden mt-4 pt-4 border-t border-slate-800/50 space-y-4 pb-4">
+          <div className="md:hidden mt-4 pt-4 border-t border-slate-800/50 space-y-4 pb-4" data-back-dismiss data-testid="nav-mobile-menu">
             <Link
               to="/"
               className={`block ${linkClasses('/')}`}
