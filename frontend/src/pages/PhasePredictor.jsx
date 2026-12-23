@@ -10,15 +10,6 @@ import { getCycleInputs } from '../utils/cycleInputs';
 import { PHASE_CONTENT } from '../utils/phaseContent';
 import PhaseDetailModal from '../components/PhaseDetailModal';
 
-// Standard 5-phase reference cards derived from shared source
-const PHASE_CARDS = [
-  { key: 'Menstrual', color: 'from-red-500/20 to-red-600/10 border-red-500/30', content: PHASE_CONTENT['Menstrual'] },
-  { key: 'Follicular', color: 'from-green-500/20 to-green-600/10 border-green-500/30', content: PHASE_CONTENT['Follicular'] },
-  { key: 'Ovulation', color: 'from-pink-500/20 to-pink-600/10 border-pink-500/30', content: PHASE_CONTENT['Ovulation'] },
-  { key: 'Luteal', color: 'from-blue-500/20 to-blue-600/10 border-blue-500/30', content: PHASE_CONTENT['Early Luteal'] },
-  { key: 'PMS', color: 'from-orange-500/20 to-orange-600/10 border-orange-500/30', content: PHASE_CONTENT['Late Luteal/PMS'] },
-];
-
 // Map internal phase names to standard display names
 const PHASE_DISPLAY = {
   'Menstrual': 'Menstrual',
@@ -46,8 +37,9 @@ const PhasePredictor = () => {
   const history = LocalStorage.getCycleHistory();
   const recalculated = recalculateCycleLengths(history);
   const stats = calculateStatistics(recalculated);
-  const avgCycleLength = stats.ewma_length || 28;
-  const dynamicBoundaries = computePhaseBoundaries(avgCycleLength, cycleSettings.menstrualLength, STANDARD_LUTEAL_DAYS);
+  const sharedInputs = getCycleInputs();
+  const avgCycleLength = sharedInputs?.avgLen ?? (stats.ewma_length || 28);
+  const dynamicBoundaries = computePhaseBoundaries(avgCycleLength, sharedInputs?.mLen ?? (cycleSettings.menstrualLength || 5), STANDARD_LUTEAL_DAYS);
 
   // Dynamic reference cards with computed day ranges
   const dynamicPhaseCards = [
@@ -174,6 +166,7 @@ const PhasePredictor = () => {
                         size="sm"
                         className="border-slate-600 text-slate-300"
                         onClick={() => setPredictionDate('')}
+                        data-testid="prediction-clear-btn"
                       >
                         Clear
                       </Button>

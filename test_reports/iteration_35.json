@@ -1,0 +1,24 @@
+{
+  "summary": "Frontend-only test (testuser@test.com, fresh storage, browser clock Dec 23 2026). Onboarding works: location dropdown -> Outside the US -> consent -> partner TEST_Partner with start date Dec 13 (10 days ago) -> dashboard. Dashboard shows Follicular, Day 11, Phase 2: Day 6, with no console errors. /privacy: notification-settings-card contains upcoming-reminders-section with the 'Upcoming Reminders' heading and the upcoming-reminders-web notice. The layout is fine at 1920 and at 390, with no horizontal overflow. Toggling toggle-phase-reminders and toggle-day1-checkin each shows the 'Notification settings updated' toast, the section stays, and both toggles were restored to on. /predictor: picked every day from today to +28 with the calendar popover. Today shows Follicular Day 11, which matches the dashboard. Days go up by 1 each day and roll over 28 -> 1. Phase order is correct: Follicular 11-12, Ovulation 13-15, Luteal 16-24, PMS 25-28, Menstrual 1-5, Follicular 6+. These ranges match the reference cards. Spot checks: +1 = Day 12, +7 = Day 18 Luteal, +14 = Day 25 PMS, +20 = Day 3 Menstrual, +27 = Day 10 Follicular. Dispatching visibilitychange (hidden, then visible) on the dashboard, /privacy and /predictor, and after going dashboard -> predictor -> dashboard, caused no console errors or page errors. All requested checks passed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "PhasePredictor.jsx: the PHASE_CARDS constant (lines 14-20) is unused dead code because dynamicPhaseCards replaced it. Remove it.",
+    "PhasePredictor.jsx works out avgCycleLength itself from history/stats (used for the displayed '28-day' text and the reference cards), while the prediction uses getCycleInputs().avgLen. The two use the same formula today, but this duplicates logic. Use getCycleInputs() for both so they cannot drift apart.",
+    "PhasePredictor 'Clear' button has no data-testid. Add one (e.g. prediction-clear-btn).",
+    "DatePicker opens on the month of the selected value, not today, which is fine UX. Test agents: click Clear before picking another date relative to today."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100%"},
+  "test_credentials": "testuser@test.com / Test1234 (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "None on the server. The partner profile TEST_Partner exists only in the browser's localStorage and was thrown away with the browser context.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Each browser_automation run starts with fresh localStorage, so you must do onboarding: state-privacy-waiver (click to open) -> option 'Outside the United States' (force=True) -> privacy-continue-btn -> consent-local-storage-checkbox + consent-partner-checkbox -> consent-continue-btn -> partner-name-input + cycle-start-date-input -> create-partner-button. Calendar: popover '[data-radix-popper-content-wrapper]', nav buttons 'Go to next month'/'Go to previous month', day buttons button[name=day]. For days 15 or under use .first, for later days use .last, to skip days from the next/previous month. In headless Chromium, notification permission is denied, so notif-denied-banner shows. That is expected. The native scheduler is covered by Jest and was not retested."
+}

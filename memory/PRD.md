@@ -204,3 +204,10 @@ Create a mobile-friendly web app called "Cycle Coach" to help men understand the
 - Logout (App.js, InfoNav) cancels scheduled notifications; Dashboard reschedules on app foreground (visibilitychange).
 - DST fix: calculateCycleDay, recalculateCycleLengths, PhasePredictor day count use Math.round instead of floor.
 - Tests: src/utils/notificationService.schedule.test.js + cycleCalculations.tz.test.js = 27 pass in 6 TZs.
+
+## 2026-12-23 — Upcoming Reminders + notification safeguards (not deployed)
+- New `components/UpcomingReminders.jsx` inside Notification Settings (/privacy): lists pending phase reminders read from device scheduler (`getUpcomingPhaseReminders` via LocalNotifications.getPending), phase colors, date/time/title/body; states for web, unavailable, disabled, phase reminders off, none scheduled. Refreshes on `cyclecoach:notifications-changed` event and on foreground (reschedules then reloads).
+- Shared logic: `utils/cycleInputs.js#getCycleInputs` + `cycleCalculations#predictPhaseForDate` used by both PhasePredictor and notificationService.
+- Phase reminders carry `extra {kind, phaseKey, at}`; reschedule preserves test notification (999); Dashboard foreground listener cleanup fixed.
+- Tests: `utils/notificationService.upcoming.test.js` (+ schedule, tz suites) — 38 passing in 6 time zones; build OK; iteration_35 frontend 100%.
+- Pending: physical iPhone/Android verification of the list.
