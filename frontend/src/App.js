@@ -31,6 +31,7 @@ import { Loader2 } from "lucide-react";
 import AppBackground from "@/components/AppBackground";
 import { LocalStorage } from "@/utils/localStorageManager";
 import { cancelAllScheduled } from "@/utils/notificationService";
+import { useAndroidBack } from "@/hooks/useAndroidBack";
 
 const API = process.env.REACT_APP_BACKEND_URL || "";
 
@@ -151,6 +152,7 @@ function AuthProvider({ children }) {
 function AppContent() {
   const location = useLocation();
   const auth = useAuth();
+  useAndroidBack(auth.isAuthenticated && auth.hasSubscription);
   const [, forceRender] = useState(0);
 
   // Set user ID for LocalStorage namespace as soon as auth is available

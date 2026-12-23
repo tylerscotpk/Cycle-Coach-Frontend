@@ -211,3 +211,9 @@ Create a mobile-friendly web app called "Cycle Coach" to help men understand the
 - Phase reminders carry `extra {kind, phaseKey, at}`; reschedule preserves test notification (999); Dashboard foreground listener cleanup fixed.
 - Tests: `utils/notificationService.upcoming.test.js` (+ schedule, tz suites) — 38 passing in 6 time zones; build OK; iteration_35 frontend 100%.
 - Pending: physical iPhone/Android verification of the list.
+
+## 2026-12-23 — Android edge-to-edge + Back button (not deployed)
+- Root cause: user's Android branch (android-release-next) targets SDK 36 → Android 15+ forces edge-to-edge; Capacitor 6 applies no insets, so WebView drew under status bar. No back handler (no @capacitor/app) → BridgeActivity finished on Back.
+- Fix: `frontend/android/app/src/main/java/net/cyclecoach/app/MainActivity.java` applies systemBars+cutout+IME insets as WebView margins, #0f172a bar background, light icons; OnBackPressedCallback calls `window.cycleCoachHandleBack()` (fallback webView.goBack/finish).
+- Web: `src/hooks/useAndroidBack.js` (used in App.js AppContent): closes open dialog, else history back / dashboard; exits from root pages (/app for members; /, /info, /pricing otherwise).
+- Tests: `src/hooks/useAndroidBack.test.js` (5) + 38 existing = 43 pass in 3 TZs; build OK. Java not compiled here (no Android SDK) — must build in Android Studio on android-release-next.
