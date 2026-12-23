@@ -217,3 +217,8 @@ Create a mobile-friendly web app called "Cycle Coach" to help men understand the
 - Fix: `frontend/android/app/src/main/java/net/cyclecoach/app/MainActivity.java` applies systemBars+cutout+IME insets as WebView margins, #0f172a bar background, light icons; OnBackPressedCallback calls `window.cycleCoachHandleBack()` (fallback webView.goBack/finish).
 - Web: `src/hooks/useAndroidBack.js` (used in App.js AppContent): closes open dialog, else history back / dashboard; exits from root pages (/app for members; /, /info, /pricing otherwise).
 - Tests: `src/hooks/useAndroidBack.test.js` (5) + 38 existing = 43 pass in 3 TZs; build OK. Java not compiled here (no Android SDK) — must build in Android Studio on android-release-next.
+
+## 2026-12-23 — Android Back closes overlays first (not deployed)
+- Finding: live site (cyclecoach.net, main.4eb67c4b.js) has no `cycleCoachHandleBack`, so emulator used native fallback webView.goBack() → calendar not closed. Web half ships only on deploy.
+- `useAndroidBack.js` overlay selector now covers open dialog/alertdialog/popover(date picker)/menu/listbox + `[data-back-dismiss]`; InfoNav mobile menu marked + closes on Escape.
+- Tests: `useAndroidBack.overlays.test.js` (real DatePicker + Dialog) — total 49 pass (UTC, NY, Sydney, Honolulu, London); build OK.

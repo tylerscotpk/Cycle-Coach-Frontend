@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
-const openDialog = () => document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]');
+// Open overlays that Back should dismiss first: dialogs, popovers/date pickers, menus, select lists, custom menus
+const OVERLAY_SELECTOR = ['dialog', 'alertdialog', 'menu', 'listbox'].map(r => `[role="${r}"][data-state="open"]`).concat('[data-back-dismiss]').join(', ');
+const openDialog = () => document.querySelector(OVERLAY_SELECTOR);
 
 // Native Android Back (called from MainActivity). Returns true when handled; false lets the app exit.
 export const useAndroidBack = (isMember) => {
